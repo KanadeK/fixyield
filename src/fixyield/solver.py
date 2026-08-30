@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cache
 
 from fixyield.model import Donor, Need, Part, Repair, Scenario
 
@@ -209,6 +210,57 @@ def _has_distinct_parts(needs: tuple[Need, ...], parts: tuple[Part, ...]) -> boo
     return match(0, 0)
 
 
+def _can_allocate_with_limits(
+    *,
+    repair: Repair,
+    parts: tuple[Part, ...],
+    donor_by_id: dict[str, Donor],
+    active_donor_ids: frozenset[str],
+    teardown_minutes: int,
+    max_teardowns: int | None,
+    max_teardown_minutes: int | None,
+) -> bool:
+    candidate_sets = [
+        (
+            need.id,
+            tuple(index for index, part in enumerate(parts) if part.sku in need.accepts),
+        )
+        for need in repair.needs
+    ]
+    ordered = tuple(
+        candidates
+        for _, candidates in sorted(candidate_sets, key=lambda item: (len(item[1]), item[0]))
+    )
+
+    @cache
+    def match(index: int, used_parts: int, new_donors: frozenset[str]) -> bool:
+        if index == len(ordered):
+            return True
+        for part_index in ordered[index]:
+            part_mask = 1 << part_index
+            if used_parts & part_mask:
+                continue
+            next_donors = new_donors
+            donor_id = parts[part_index].donor_id
+            if donor_id is not None and donor_id not in active_donor_ids:
+                next_donors = new_donors | {donor_id}
+            if (
+                max_teardowns is not None
+                and len(active_donor_ids) + len(next_donors) > max_teardowns
+            ):
+                continue
+            if max_teardown_minutes is not None and (
+                teardown_minutes + sum(donor_by_id[item].teardown_minutes for item in next_donors)
+                > max_teardown_minutes
+            ):
+                continue
+            if match(index + 1, used_parts | part_mask, next_donors):
+                return True
+        return False
+
+    return match(0, 0, frozenset())
+
+
 def _diagnose(
     *,
     repair: Repair,
@@ -217,6 +269,7 @@ def _diagnose(
     used_part_ids: frozenset[str],
     active_donor_ids: frozenset[str],
     teardown_minutes: int,
+    search_limited: bool,
 ) -> UnresolvedRepair:
     candidate_parts = {
         need.id: tuple(part for part in parts if part.sku in need.accepts) for need in repair.needs
@@ -261,24 +314,49 @@ def _diagnose(
         and part.donor_id not in active_donor_ids
     }
     donor_by_id = {donor.id: donor for donor in scenario.donors}
-    reasons: list[str] = []
-    if inactive_donors and len(active_donor_ids) >= scenario.limits.max_teardowns:
-        reasons.append("teardown_limit")
-    if inactive_donors and all(
-        teardown_minutes + donor_by_id[donor_id].teardown_minutes
-        > scenario.limits.max_teardown_minutes
-        for donor_id in inactive_donors
+    if _can_allocate_with_limits(
+        repair=repair,
+        parts=remaining_parts,
+        donor_by_id=donor_by_id,
+        active_donor_ids=active_donor_ids,
+        teardown_minutes=teardown_minutes,
+        max_teardowns=scenario.limits.max_teardowns,
+        max_teardown_minutes=scenario.limits.max_teardown_minutes,
     ):
-        reasons.append("teardown_minutes_limit")
-    if reasons:
         return UnresolvedRepair(
             repair_id=repair.id,
-            reasons=tuple(reasons),
-            blocking_donor_ids=tuple(sorted(inactive_donors)),
+            reasons=("search_incomplete" if search_limited else "not_selected_by_objective",),
         )
+
+    count_feasible = _can_allocate_with_limits(
+        repair=repair,
+        parts=remaining_parts,
+        donor_by_id=donor_by_id,
+        active_donor_ids=active_donor_ids,
+        teardown_minutes=teardown_minutes,
+        max_teardowns=scenario.limits.max_teardowns,
+        max_teardown_minutes=None,
+    )
+    minutes_feasible = _can_allocate_with_limits(
+        repair=repair,
+        parts=remaining_parts,
+        donor_by_id=donor_by_id,
+        active_donor_ids=active_donor_ids,
+        teardown_minutes=teardown_minutes,
+        max_teardowns=None,
+        max_teardown_minutes=scenario.limits.max_teardown_minutes,
+    )
+    reasons: list[str] = []
+    if not count_feasible:
+        reasons.append("teardown_limit")
+    if not minutes_feasible:
+        reasons.append("teardown_minutes_limit")
+    if not reasons:
+        reasons.extend(("teardown_limit", "teardown_minutes_limit"))
     return UnresolvedRepair(
         repair_id=repair.id,
-        reasons=("not_selected_by_objective",),
+        reasons=tuple(reasons),
+        blocking_donor_ids=tuple(sorted(inactive_donors)),
     )
 
 
@@ -372,6 +450,7 @@ def solve(scenario: Scenario, *, max_nodes: int = DEFAULT_MAX_NODES) -> Plan:
             used_part_ids=used_part_ids,
             active_donor_ids=active_donor_ids,
             teardown_minutes=best.teardown_minutes,
+            search_limited=budget.limited,
         )
         for repair in sorted(scenario.repairs, key=lambda item: item.id)
         if repair.id not in completed_ids

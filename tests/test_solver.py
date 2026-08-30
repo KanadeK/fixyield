@@ -283,6 +283,95 @@ def test_solver_reports_insufficient_distinct_parts() -> None:
     assert result.unresolved[0].reasons == ("insufficient_distinct_parts",)
 
 
+def test_solver_explains_multi_donor_teardown_blockers() -> None:
+    count_blocked = solve(
+        parse_scenario(
+            scenario(
+                repairs=[repair("two-donors", 4, left=["left"], right=["right"])],
+                donors=[
+                    donor(
+                        "donor-left",
+                        preserve_score=0,
+                        teardown_minutes=4,
+                        parts=[{"id": "left-1", "sku": "left"}],
+                    ),
+                    donor(
+                        "donor-right",
+                        preserve_score=0,
+                        teardown_minutes=4,
+                        parts=[{"id": "right-1", "sku": "right"}],
+                    ),
+                ],
+                max_teardowns=1,
+                max_teardown_minutes=20,
+            )
+        )
+    )
+    assert count_blocked.unresolved[0].reasons == ("teardown_limit",)
+
+    minutes_blocked = solve(
+        parse_scenario(
+            scenario(
+                repairs=[repair("too-slow", 4, left=["left"], right=["right"])],
+                donors=[
+                    donor(
+                        "donor-left",
+                        preserve_score=0,
+                        teardown_minutes=6,
+                        parts=[{"id": "left-1", "sku": "left"}],
+                    ),
+                    donor(
+                        "donor-right",
+                        preserve_score=0,
+                        teardown_minutes=6,
+                        parts=[{"id": "right-1", "sku": "right"}],
+                    ),
+                ],
+                max_teardowns=2,
+                max_teardown_minutes=10,
+            )
+        )
+    )
+    assert minutes_blocked.unresolved[0].reasons == ("teardown_minutes_limit",)
+
+    interacting_limits = solve(
+        parse_scenario(
+            scenario(
+                repairs=[repair("tradeoff", 4, left=["left"], right=["right"])],
+                donors=[
+                    donor(
+                        "donor-slow",
+                        preserve_score=0,
+                        teardown_minutes=12,
+                        parts=[
+                            {"id": "slow-left", "sku": "left"},
+                            {"id": "slow-right", "sku": "right"},
+                        ],
+                    ),
+                    donor(
+                        "donor-left",
+                        preserve_score=0,
+                        teardown_minutes=4,
+                        parts=[{"id": "left-1", "sku": "left"}],
+                    ),
+                    donor(
+                        "donor-right",
+                        preserve_score=0,
+                        teardown_minutes=4,
+                        parts=[{"id": "right-1", "sku": "right"}],
+                    ),
+                ],
+                max_teardowns=1,
+                max_teardown_minutes=10,
+            )
+        )
+    )
+    assert interacting_limits.unresolved[0].reasons == (
+        "teardown_limit",
+        "teardown_minutes_limit",
+    )
+
+
 def test_node_budget_never_masquerades_as_optimal() -> None:
     parsed = parse_scenario(
         scenario(
@@ -299,6 +388,7 @@ def test_node_budget_never_masquerades_as_optimal() -> None:
     assert result.status == "incomplete"
     assert result.optimal is False
     assert result.nodes == 1
+    assert {item.reasons for item in result.unresolved} == {("search_incomplete",)}
 
 
 def test_max_nodes_must_be_positive() -> None:
