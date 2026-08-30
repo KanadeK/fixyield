@@ -79,18 +79,23 @@ def plan_document(scenario: Scenario, plan: Plan, *, max_nodes: int) -> dict[str
     }
 
 
+def _csv_cell(value: str | None) -> str:
+    text = "" if value is None else value
+    return f"'{text}" if text.startswith(("=", "+", "-", "@")) else text
+
+
 def _write_csv(path: Path, allocations: tuple[Allocation, ...]) -> None:
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(
             {
-                "repair_id": item.repair_id,
-                "need_id": item.need_id,
-                "part_id": item.part_id,
-                "sku": item.sku,
-                "source": item.source,
-                "donor_id": item.donor_id,
+                "repair_id": _csv_cell(item.repair_id),
+                "need_id": _csv_cell(item.need_id),
+                "part_id": _csv_cell(item.part_id),
+                "sku": _csv_cell(item.sku),
+                "source": _csv_cell(item.source),
+                "donor_id": _csv_cell(item.donor_id),
             }
             for item in allocations
         )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -87,6 +88,39 @@ def test_plan_writes_json_csv_and_escaped_html(tmp_path: Path, capsys: Any) -> N
     assert "&lt;Cafe &amp; Co&gt;" in html_text
     assert "<Cafe & Co>" not in html_text
     assert "optimal: 1/1 repairs, score 8" in capsys.readouterr().out
+
+
+def test_csv_prefixes_spreadsheet_formula_cells(tmp_path: Path) -> None:
+    source = tmp_path / "scenario.json"
+    output = tmp_path / "report"
+    write_scenario(
+        source,
+        scenario(
+            repairs=[
+                {
+                    "id": "=repair",
+                    "score": 8,
+                    "needs": [{"id": "+speaker", "accepts": ["@speaker"]}],
+                }
+            ],
+            stock=[{"id": "-part", "sku": "@speaker"}],
+        ),
+    )
+
+    assert main(["plan", str(source), "--output", str(output)]) == 0
+
+    with (output / "allocations.csv").open(encoding="utf-8", newline="") as handle:
+        row = next(csv.DictReader(handle))
+    assert row == {
+        "repair_id": "'=repair",
+        "need_id": "'+speaker",
+        "part_id": "'-part",
+        "sku": "'@speaker",
+        "source": "stock",
+        "donor_id": "",
+    }
+    document = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert document["allocations"][0]["repair_id"] == "=repair"
 
 
 def test_plan_refuses_to_overwrite_an_existing_output(tmp_path: Path, capsys: Any) -> None:
