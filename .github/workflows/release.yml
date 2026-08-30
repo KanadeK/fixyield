@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish the GitHub release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.20"
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install the locked development environment
+        run: uv sync --locked --all-extras --dev
+      - name: Verify the tag matches the package version
+        run: >-
+          uv run --no-sync python -c
+          "import os, sys, fixyield;
+          tag = os.environ['GITHUB_REF_NAME'];
+          expected = f'v{fixyield.__version__}';
+          sys.exit(f'tag {tag} does not match package {expected}')
+          if tag != expected else print(expected)"
+      - name: Run the release-ready quality gate
+        run: uv run --no-sync python scripts/check.py
+      - name: Build wheel and source archive
+        run: uv build --no-build-isolation --out-dir dist
+      - name: Build the example report bundle
+        run: |
+          uv run --no-sync fixyield plan examples/repair-cafe.json --output release-demo
+          python -m zipfile -c "dist/fixyield-${GITHUB_REF_NAME}-demo.zip" \
+            examples/repair-cafe.json \
+            release-demo/allocations.csv \
+            release-demo/report.html \
+            release-demo/report.json
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${GITHUB_REF_NAME}" dist/*
+          --verify-tag
+          --generate-notes
+          --title "FixYield ${GITHUB_REF_NAME}"

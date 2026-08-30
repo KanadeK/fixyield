@@ -34,7 +34,7 @@ Deliver one complete offline workflow: validate a reviewed repair scenario, find
 
 - Task 6: Add package metadata, lockfile, full check script, and clean-wheel acceptance.
 - Task 7: Add README, input/report/architecture/troubleshooting/security/contribution/release docs.
-- Task 8: Add cross-platform CI, tag release workflow, issue templates, and repository metadata.
+- Task 8: Add cross-platform CI, tag release workflow, and repository metadata.
 
 ### Checkpoint
 
@@ -52,7 +52,7 @@ Deliver one complete offline workflow: validate a reviewed repair scenario, find
 | --- | --- | --- |
 | Search explosion | Slow or misleading result | Hard node budget; incomplete status; bounded schema; exactness tests |
 | False compatibility | Unsafe recommendation | Opaque explicit SKUs only; no inference; human-review warnings |
-| Output injection | Misleading HTML | Standard-library escaping and adversarial-string tests |
+| Output injection | Misleading HTML or spreadsheet execution | HTML escaping, CSV neutralization, and adversarial-string tests |
 | GitHub authentication drift | Remote release blocked | Verify early; official `gh auth login` only if needed; never extract credentials |
 | Similar-project overlap | Violates selection goal | Local metadata inventory plus multi-query GitHub and web research retained in docs |
 

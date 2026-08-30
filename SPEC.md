@@ -28,7 +28,7 @@ Each need consumes one unique part instance. A donor's teardown minutes and pres
 
 ```text
 fixyield validate SCENARIO.json
-fixyield plan SCENARIO.json --out OUTPUT_DIR [--max-nodes N]
+fixyield plan SCENARIO.json --output OUTPUT_DIR [--max-nodes N]
 fixyield version
 ```
 
@@ -66,13 +66,13 @@ Boundary limits prevent accidental denial of service: maximum 2 MiB JSON, 24 rep
 
 ```text
 Sync:        uv sync --locked --all-extras --dev
-Focused:     uv run pytest tests/test_solver.py -q
-Test:        uv run pytest -q --cov=fixyield --cov-branch --cov-report=term-missing
-Lint:        uv run ruff format --check . && uv run ruff check .
-Type check:  uv run mypy src
+Focused:     uv run pytest -p no:cacheprovider --basetemp build/pytest tests/test_solver.py -q
+Test:        uv run pytest -p no:cacheprovider --basetemp build/pytest -q --cov=fixyield --cov-branch --cov-report=term-missing
+Lint:        uv run ruff format --check src tests scripts && uv run ruff check src tests scripts
+Type check:  uv run mypy src scripts
 Build:       uv build
 Full gate:   uv run python scripts/check.py
-Demo:        uv run fixyield plan examples/repair-cafe.json --out build/demo
+Demo:        uv run fixyield plan examples/repair-cafe.json --output build/demo
 ```
 
 ## Project structure
@@ -112,14 +112,14 @@ Do not add defensive checks between trusted internal functions, broad exception 
 - Integration tests: CLI exit codes and atomic output behavior.
 - Contract tests: committed examples produce stable artifact sets and key evidence.
 - Packaging test: build wheel/sdist, install the wheel into an isolated environment, invoke its console entry point, and solve the realistic example.
-- Quality gate: at least 90% branch coverage; Ruff, strict mypy, lock check, pip-audit, docs links, archive contents, and clean Git diff.
+- Quality gate: at least 90% branch coverage; Ruff, strict mypy, lock check, pip-audit, archive contents, and clean-wheel execution.
 
 ## Boundaries
 
 ### Always
 
 - Require explicit accepted SKUs and unique physical part IDs.
-- Escape all user strings in HTML and quote CSV through the standard library.
+- Escape all user strings in HTML and neutralize spreadsheet-formula prefixes in CSV.
 - Mark node-limited searches incomplete.
 - Preserve deterministic output and allocation provenance.
 - Run the full gate before release commits and tags.
