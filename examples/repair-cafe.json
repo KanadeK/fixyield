@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "name": "Saturday Repair Cafe",
+  "limits": {
+    "max_teardowns": 1,
+    "max_teardown_minutes": 20
+  },
+  "repairs": [
+    {
+      "id": "radio-214",
+      "score": 8,
+      "needs": [
+        {
+          "id": "speaker",
+          "accepts": ["speaker/40mm", "speaker/45mm"]
+        },
+        {
+          "id": "knob",
+          "accepts": ["knob/6mm-d"]
+        }
+      ]
+    },
+    {
+      "id": "lamp-087",
+      "score": 5,
+      "needs": [
+        {
+          "id": "switch",
+          "accepts": ["switch/rocker-mini"]
+        }
+      ]
+    },
+    {
+      "id": "toy-301",
+      "score": 9,
+      "needs": [
+        {
+          "id": "motor",
+          "accepts": ["motor/130-3v"]
+        }
+      ]
+    },
+    {
+      "id": "cassette-119",
+      "score": 7,
+      "needs": [
+        {
+          "id": "belt",
+          "accepts": ["belt/flat-65mm"]
+        },
+        {
+          "id": "motor",
+          "accepts": ["motor/130-3v"]
+        }
+      ]
+    }
+  ],
+  "stock": [
+    {
+      "id": "stock-knob-01",
+      "sku": "knob/6mm-d"
+    },
+    {
+      "id": "stock-switch-01",
+      "sku": "switch/rocker-mini"
+    },
+    {
+      "id": "stock-belt-01",
+      "sku": "belt/flat-65mm"
+    }
+  ],
+  "donors": [
+    {
+      "id": "donor-radio-a",
+      "preserve_score": 3,
+      "teardown_minutes": 15,
+      "parts": [
+        {
+          "id": "donor-a-speaker",
+          "sku": "speaker/45mm"
+        },
+        {
+          "id": "donor-a-motor",
+          "sku": "motor/130-3v"
+        }
+      ]
+    },
+    {
+      "id": "donor-toy-b",
+      "preserve_score": 1,
+      "teardown_minutes": 10,
+      "parts": [
+        {
+          "id": "donor-b-motor",
+          "sku": "motor/130-3v"
+        }
+      ]
+    }
+  ]
+}
