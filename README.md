@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/KanadeK/fixyield/actions/workflows/ci.yml/badge.svg)](https://github.com/KanadeK/fixyield/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-2f6f4e)](https://www.python.org/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 **Turn a shelf of spare parts and donor devices into an auditable repair plan.**
 
@@ -210,4 +210,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
 [SECURITY.md](SECURITY.md) for private vulnerability reporting. Changes to the
 input or report contracts require an explicit versioning decision.
 
-FixYield is released under the [MIT License](LICENSE).
+FixYield is released under the [MITNC-1.0](LICENSE).
